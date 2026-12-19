@@ -70,14 +70,23 @@ $("load").onclick = async () => {
   }
 };
 
+// Joue un clip et attend sa fin, pour qu'un nouveau clip ne coupe pas le précédent.
+function playClip(url) {
+  return new Promise((resolve) => {
+    player.onended = () => resolve();
+    player.onerror = () => resolve();
+    player.src = url;
+    player.play().catch((e) => { log("Lecture bloquée : " + e.message); resolve(); });
+  });
+}
+
 async function speak(text) {
   const clean = text.replace(/_/g, " ");
   const t0 = performance.now();
   const blob = await sess.predict(clean);
   const dt = (performance.now() - t0) / 1000;
-  player.src = URL.createObjectURL(blob);
-  try { await player.play(); } catch (e) { log("Lecture bloquée : " + e.message); }
   log(dt.toFixed(2) + " s pour « " + text + " »");
+  await playClip(URL.createObjectURL(blob));
   return dt;
 }
 
