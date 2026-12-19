@@ -18,7 +18,15 @@
 <body>
 <h3>Test : voix Tom dans le navigateur</h3>
 <p id="st">Étape 1 : charge la voix (une seule fois, environ 63 Mo).</p>
-<button id="load">1. Charger la voix Tom</button>
+<p><small>Voix :</small></p>
+<select id="voix" style="font-size:16px;padding:10px;width:100%;box-sizing:border-box">
+  <option value="fr_FR-tom-medium">Tom (actuelle)</option>
+  <option value="fr_FR-siwis-medium">Siwis</option>
+  <option value="fr_FR-upmc-medium">UPMC</option>
+  <option value="fr_FR-mls-medium">MLS</option>
+  <option value="fr_FR-gilles-low">Gilles (léger)</option>
+</select>
+<button id="load">1. Charger la voix</button>
 
 <p><small>Texte à dire :</small></p>
 <input id="txt" value="Bravo à Anael et kevin 971 !">
@@ -50,10 +58,13 @@ function unlock() {
 $("load").onclick = async () => {
   unlock();
   $("load").disabled = true;
+  $("voix").disabled = true;
   const t0 = performance.now();
   try {
+    // La bibliothèque réutilise sinon l'ancienne voix : on repart d'une session neuve.
+    TtsSession._instance = null;
     sess = await TtsSession.create({
-      voiceId: "fr_FR-tom-medium",
+      voiceId: $("voix").value,
       progress: (p) => {
         if (p.total) $("st").textContent = "Téléchargement : " + Math.round(p.loaded / p.total * 100) + " %";
       },
@@ -62,12 +73,22 @@ $("load").onclick = async () => {
     $("st").textContent = "Voix chargée en " + ((performance.now() - t0) / 1000).toFixed(1) + " s. Prête.";
     $("say").disabled = false;
     $("many").disabled = false;
-    log("Voix prête. Clique sur « Dire ce texte ».");
+    $("voix").disabled = false;
+    log("Voix prête (" + $("voix").value + "). Clique sur « Dire ce texte ».");
   } catch (e) {
     $("st").textContent = "Erreur au chargement.";
     log("ERREUR : " + (e && e.message ? e.message : e));
     $("load").disabled = false;
+    $("voix").disabled = false;
   }
+};
+
+$("voix").onchange = () => {
+  sess = null;
+  $("say").disabled = true;
+  $("many").disabled = true;
+  $("load").disabled = false;
+  $("st").textContent = "Voix changée : touche « Charger la voix ».";
 };
 
 // Joue un clip et attend sa fin, pour qu'un nouveau clip ne coupe pas le précédent.
