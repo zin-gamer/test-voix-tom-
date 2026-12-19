@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test voix Tom dans le navigateur</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:16px;max-width:560px;color:#222}
+  h3{margin:4px 0 12px}
+  #st{font-weight:600}
+  input{width:100%;padding:10px;font-size:16px;box-sizing:border-box;margin:8px 0}
+  button{padding:12px 14px;font-size:16px;margin:4px 6px 4px 0;border:0;border-radius:8px;background:#1f6feb;color:#fff}
+  button:disabled{background:#999}
+  #log{font-family:ui-monospace,monospace;font-size:14px;white-space:pre-wrap;background:#f3f3f3;padding:10px;border-radius:8px;min-height:140px;margin-top:10px}
+  small{color:#666}
+</style>
+</head>
+<body>
+<h3>Test : voix Tom dans le navigateur</h3>
+<p id="st">Étape 1 : charge la voix (une seule fois, environ 63 Mo).</p>
+<button id="load">1. Charger la voix Tom</button>
+
+<p><small>Texte à dire :</small></p>
+<input id="txt" value="Bravo à Anael et kevin 971 !">
+<button id="say" disabled>2. Dire ce texte</button>
+
+<p><small>Pseudos à tester, un par un puis tous à la suite :</small></p>
+<button id="many" disabled>Tester 5 pseudos</button>
+
+<div id="log"></div>
+
+<script type="importmap">
+{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js"}}
+</script>
+<script type="module">
+import { TtsSession } from "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/dist/piper-tts-web.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $("log").textContent += m + "\n"; };
+const player = new Audio();
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+let sess = null;
+
+// Déverrouille le lecteur audio pendant le clic (nécessaire sur iPhone).
+function unlock() {
+  player.src = SILENCE;
+  return player.play().catch(() => {});
+}
+
+$("load").onclick = async () => {
+  unlock();
+  $("load").disabled = true;
+  const t0 = performance.now();
+  try {
+    sess = await TtsSession.create({
+      voiceId: "fr_FR-tom-medium",
+      progress: (p) => {
+        if (p.total) $("st").textContent = "Téléchargement : " + Math.round(p.loaded / p.total * 100) + " %";
+      },
+      logger: (m) => log("[lib] " + m),
+    });
+    $("st").textContent = "Voix chargée en " + ((performance.now() - t0) / 1000).toFixed(1) + " s. Prête.";
+    $("say").disabled = false;
+    $("many").disabled = false;
+    log("Voix prête. Clique sur « Dire ce texte ».");
+  } catch (e) {
+    $("st").textContent = "Erreur au chargement.";
+    log("ERREUR : " + (e && e.message ? e.message : e));
+    $("load").disabled = false;
+  }
+};
+
+async function speak(text) {
+  const clean = text.replace(/_/g, " ");
+  const t0 = performance.now();
+  const blob = await sess.predict(clean);
+  const dt = (performance.now() - t0) / 1000;
+  player.src = URL.createObjectURL(blob);
+  try { await player.play(); } catch (e) { log("Lecture bloquée : " + e.message); }
+  log(dt.toFixed(2) + " s pour « " + text + " »");
+  return dt;
+}
+
+$("say").onclick = () => {
+  unlock();
+  if (!sess) return;
+  speak($("txt").value).catch((e) => log("ERREUR : " + e.message));
+};
+
+$("many").onclick = async () => {
+  unlock();
+  if (!sess) return;
+  const names = ["Anael", "kevin_971", "Soleil97", "Tim_Sawyer", "Mimine_92"];
+  log("--- test de " + names.length + " pseudos ---");
+  let total = 0;
+  for (const n of names) {
+    try { total += await speak(n); } catch (e) { log("ERREUR : " + e.message); }
+  }
+  log("Total génération : " + total.toFixed(2) + " s");
+};
+
+log("Navigateur : " + navigator.userAgent.slice(0, 120));
+</script>
+</body>
+</html>
