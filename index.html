@@ -80,8 +80,12 @@ function playClip(url) {
   });
 }
 
+// Réécriture phonétique pour les mots anglais que la voix française lit mal.
+const PRON_TEST = [[/Sawyer/gi, "Soyeur"]];
+
 async function speak(text) {
-  const clean = text.replace(/_/g, " ");
+  let clean = text.replace(/_/g, " ");
+  for (const [a, b] of PRON_TEST) clean = clean.replace(a, b);
   const t0 = performance.now();
   const blob = await sess.predict(clean);
   const dt = (performance.now() - t0) / 1000;
