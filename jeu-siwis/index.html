@@ -536,12 +536,13 @@ function vScore(v){var n=v.name||"",sc=0;
   if(v.localService===false)sc-=1;
   return sc}
 function loadVoices(){
-  if(!window.speechSynthesis)return;
-  VLIST=speechSynthesis.getVoices().filter(function(v){return /^fr/i.test(v.lang)}).sort(function(a,b){return vScore(b)-vScore(a)});
+  VLIST=window.speechSynthesis?speechSynthesis.getVoices().filter(function(v){return /^fr/i.test(v.lang)}).sort(function(a,b){return vScore(b)-vScore(a)}):[];
   var sel=$("vsel");if(!sel)return;var cur=VSEL;sel.innerHTML="";
-  var o=document.createElement("option");o.value="";o.textContent=VLIST.length?"Automatique : "+VLIST[0].name:"Voix par défaut";sel.appendChild(o);
-  VLIST.forEach(function(v){var p=document.createElement("option");p.value=v.name;p.textContent=v.name+" ("+v.lang+")";sel.appendChild(p)});
-  sel.value=cur;if(sel.value!==cur)sel.value=""}
+  var o=document.createElement("option");o.value="siwis";o.textContent="Siwis (voix française, recommandée)";sel.appendChild(o);
+  var seen={},grp=document.createElement("optgroup");grp.label="Voix du navigateur";
+  VLIST.forEach(function(v){var k=v.name+"|"+v.lang;if(seen[k])return;seen[k]=1;var p=document.createElement("option");p.value=v.name;p.textContent=v.name+" ("+v.lang+")";grp.appendChild(p)});
+  if(grp.children.length)sel.appendChild(grp);
+  sel.value=cur||"siwis";if(!sel.value)sel.value="siwis"}
 function curVoice(){if(!VLIST.length)return null;if(VSEL){for(var i=0;i<VLIST.length;i++)if(VLIST[i].name===VSEL)return VLIST[i]}return VLIST[0]}
 var PRON=[[/Sawyer/gi,"Soyeur"],[/\bquiz\b/gi,"kwize"],[/\blive\b/gi,"laïve"],[/\bTik\s?Tok\b/gi,"Tik Tok"],[/\bzindienplayz\b/gi,"Zindien Pléze"],
   [/\bgwoka\b/gi,"gouoka"],[/bèlè/gi,"bélé"],[/\bmaracudja\b/gi,"maracoudja"],[/\bjoumou\b/gi,"djoumou"],[/\bbachata\b/gi,"batchata"],
@@ -597,7 +598,7 @@ function speakChunks(t,fin,id){
     var p=parts[i],end=p.slice(-1),pause=170;
     if(end==="!")pause=160;else if(end==="?")pause=220;else if(end==="…")pause=380;
     var go=function(){if(!on()){fin();return}setTimeout(function(){nxt(i+1)},pause)};
-    if(PSESS){piperPlay(p,on).then(go,function(e){console.warn("Siwis",e);browserOne(p,V,end,go)});return}
+    if(PSESS&&(!VSEL||VSEL==="siwis")){piperPlay(p,on).then(go,function(e){console.warn("Siwis",e);browserOne(p,V,end,go)});return}
     browserOne(p,V,end,go);
   })(0)}
 function say(t,cb){$("com").textContent=t.replace(/ \.\.\. /g," · ");anim($("com"),"pop");
@@ -893,8 +894,8 @@ $("lbtn").onclick=function(){triggerGold(300)};
 $("simb").onclick=function(){if(!st.list||!st.open)return;var n=["Tim_Sawyer","Adaline","DrLi","Mimine_92","Valou","anick","Karine","aidyl","Marley","Soleil97","Kreyol971","Ti_Jo","Nadia","Fanm_Doubout"];n.forEach(function(x,i){setTimeout(function(){castVote("@"+x,Math.random()<0.45?st.list[st.i].a:Math.floor(Math.random()*4))},i*250)})};
 $("tadd").onclick=function(){if(st.mode==="toll")contribute($("twho").value.trim()||"@testeur",parseInt($("ta").value,10))};
 $("tskip").onclick=function(){unlock(null)};
-try{VSEL=localStorage.getItem("qc_voice")||""}catch(e){}
-if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+try{VSEL=localStorage.getItem("qc_voice")||""}catch(e){}loadVoices();
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadVoices;
 piperInit();
 $("vsel").onchange=function(){VSEL=this.value;try{localStorage.setItem("qc_voice",VSEL)}catch(e){}};
 $("vtest").onclick=function(){var was=$("voice").checked;$("voice").checked=true;say("Bienvenue au Quiz Caraïbes ! ... Je suis votre commentateur. ... Alors, quelle est la capitale de la Guadeloupe ? ... Et la bonne réponse est… Basse-Terre !");$("voice").checked=was};
